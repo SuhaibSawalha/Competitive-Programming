@@ -11,7 +11,12 @@ struct Bridges {
     set<array<int, 2>> bridges;
     function<void(int, int)> bridge = [&] (int u, int p) {
       visidx[u] = lowlink[u] = dfst++;
+      bool skipped_parent = false;
       for (int v : adj[u]) {
+        if (v == p && !skipped_parent) {
+          skipped_parent = true;
+          continue;
+        }
         if (visidx[v] == -1) {
           bridge(v, u);
           lowlink[u] = min(lowlink[u], lowlink[v]);
@@ -19,7 +24,7 @@ struct Bridges {
             bridges.insert({min(u, v), max(u, v)});
           }
         }
-        else if (v != p) {
+        else {
           lowlink[u] = min(lowlink[u], visidx[v]);
         }
       }
