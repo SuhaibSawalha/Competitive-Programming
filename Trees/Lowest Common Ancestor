@@ -1,10 +1,10 @@
 struct LCA {
-
+ 
   int n;
   vector<int> depth, node2idx, idx2node, lg{-1};
   vector <vector<int>> sp;
-
-  LCA (vector<vector<int>>& adj) {
+ 
+  LCA(vector<vector<int>>& adj) {
     n = adj.size();
     depth.resize(n);
     node2idx.resize(n);
@@ -34,20 +34,24 @@ struct LCA {
       }
     }
   }
-
-  int query (int a, int b) {
+ 
+  int query(int a, int b) const {
     int k = lg[b - a + 1];
     a = sp[k][a];
     b = sp[k][b - (1 << k) + 1];
     return depth[idx2node[a]] < depth[idx2node[b]] ? a : b;
   }
-
-  int lca (int u, int v) {
+ 
+  int lca(int u, int v) const {
     u = node2idx[u];
     v = node2idx[v];
     if (u > v) {
       swap(u, v);
     }
     return idx2node[query(u, v)];
+  }
+ 
+  int distance(int u, int v) const {
+    return depth[u] + depth[v] - 2 * depth[lca(u, v)];
   }
 };
