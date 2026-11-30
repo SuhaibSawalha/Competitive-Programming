@@ -1,0 +1,58 @@
+struct VirtualTree {
+
+  LCA lca;
+  vector<int> p, ver, idx;
+  vector<vector<int>> adj;
+
+  VirtualTree(vector<vector<int>>& adj): lca(adj) {
+    p.resize(adj.size(), -1);
+    idx.resize(adj.size(), -1);
+  }
+
+  bool ancestor(int u, int v) {
+    return lca.lca(u, v) == u;
+  }
+
+  void build(vector<int> nodes) {
+    for (int u : ver) {
+      p[u] = idx[u] = -1;
+    }
+    adj.clear();
+    ver = move(nodes);
+    auto cmp = [&](int u, int v) {
+      return lca.node2idx[u] < lca.node2idx[v];
+    };
+    sort(ver.begin(), ver.end(), cmp);
+    int m = ver.size();
+    for (int i = 1; i < m; ++i) {
+      ver.push_back(lca.lca(ver[i - 1], ver[i]));
+    }
+    sort(ver.begin(), ver.end(), cmp);
+    ver.erase(unique(ver.begin(), ver.end()), ver.end());
+    vector<int> st;
+    for (int u : ver) {
+      while (!st.empty() && !ancestor(st.back(), u)) {
+        st.pop_back();
+      }
+      p[u] = st.empty() ? -1 : st.back();
+      st.push_back(u);
+    }
+  }
+
+  void build_adj(vector<int> nodes, bool directed = true) {
+    build(move(nodes));
+    int m = ver.size();
+    adj.resize(m);
+    for (int i = 0; i < m; ++i) {
+      idx[ver[i]] = i;
+    }
+    for (int u : ver) {
+      if (p[u] == -1) continue;
+      int a = idx[p[u]], b = idx[u];
+      adj[a].push_back(b);
+      if (!directed) {
+        adj[b].push_back(a);
+      }
+    }
+  }
+};
