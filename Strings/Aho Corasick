@@ -1,75 +1,156 @@
-template <int alpha = 26, int MinVal = 'a', typename T = string> 
+template <int alpha = 26, int MinVal = 'a', typename T = string>
 struct AhoCorasick {
-  struct node {
-    node* next[alpha] = {};
-    node* fail = nullptr;
-    int last = 0, cnt = 0, index = 0;
-    vector <int> id;
-    vector<int> children;
+  struct Node {
+    array<int, alpha> next{};
+    int fail = 0;
+    int dict = -1;
+    int id = -1;
+    int ends = 0;
   };
-  node* root = new node();
-  int size = 0, Cnt = 0;
- 
-  int insert (T& s, int id) {
-    node* cur = root;
-    int n = s.size();
-    for (int i = 0; i < n; ++i) {
-      int c = s[i] - MinVal;
-      if (!cur-> next[c]) {
-        cur-> children.push_back(c);
-        cur-> next[c] = new node();
-        cur-> next[c]-> index = ++Cnt;
+  vector<Node> t{Node()};
+  vector<int> order;
+  int size = 0;
+  int bound = 0;
+  bool built = false;
+
+  void clear() {
+    t.assign(1, Node());
+    order.clear();
+    size = bound = 0;
+    built = false;
+  }
+
+  int states() const {
+    return t.size();
+  }
+
+  int insert(const T& s, int id = -1) {
+    assert(!built && id >= -1);
+    int u = 0;
+    for (int i = 0; i < (int)s.size(); ++i) {
+      int c = letter(s[i]);
+      if (!t[u].next[c]) {
+        int v = t.size();
+        t.emplace_back();
+        t[u].next[c] = v;
       }
-      cur = cur-> next[c];
-      cur-> cnt ++;
+      u = t[u].next[c];
     }
-    if (!cur-> last) {
+    if (t[u].id == -1) {
+      t[u].id = id == -1 ? size : id;
+      bound = max(bound, t[u].id + 1);
       ++size;
-      cur-> id.push_back(id);
     }
-    cur-> last ++;
-    return cur-> id[0];
+    return t[u].id;
   }
- 
-  node* go (node* f, int i) {
-    while (f && !f-> next[i]) {
-      f = f-> fail;
-    } 
-    return f ? f-> next[i] : root;
-  }
- 
-  void push_links () {
-    queue<node*> q;
-    int sizek = root-> children.size();
-    for (int i = 0; i < sizek; ++i) {
-      node* u = root-> next[root-> children[i]];
-      u-> fail = root;
-      q.push(u);
+
+  vector<int> insert(const vector<T>& strs) {
+    size_t total = t.size();
+    for (const T& s : strs) {
+      total += s.size();
     }
-    while (!q.empty()) {
-      node* u = q.front();
-      q.pop();
-      sizek = u-> children.size();
-      for (int i = 0; i < sizek; ++i) {
-        node* v = u-> next[u-> children[i]];
-        v-> fail = go(u-> fail, u-> children[i]);
-        q.push(v);
-        for (int id : v-> fail-> id) {
-          v-> id.push_back(id);
-        }
-      } 
+    t.reserve(total);
+    vector<int> ids;
+    ids.reserve(strs.size());
+    for (const T& s : strs) {
+      ids.push_back(insert(s));
     }
+    return ids;
   }
- 
-  vector<vector<int>> match (T& s) { 
-    vector<vector<int>> oc(size);
-    node* cur = root;
-    for (int i = 0; i < s.size(); ++i) {
-      cur = go(cur, s[i] - MinVal);
-      for (int id : cur-> id) {
-        oc[id].push_back(i);
+
+  void push_links() {
+    if (built) {
+      return;
+    }
+    built = true;
+    order.reserve(t.size() - 1);
+    t[0].ends = t[0].id != -1;
+    for (int c = 0; c < alpha; ++c) {
+      if (t[0].next[c]) {
+        order.push_back(t[0].next[c]);
       }
     }
-    return oc;
+    for (int head = 0; head < (int)order.size(); ++head) {
+      int u = order[head], f = t[u].fail;
+      t[u].dict = t[f].id != -1 ? f : t[f].dict;
+      t[u].ends = (t[u].id != -1) + t[f].ends;
+      for (int c = 0; c < alpha; ++c) {
+        int v = t[u].next[c];
+        if (v) {
+          t[v].fail = t[f].next[c];
+          order.push_back(v);
+        } else {
+          t[u].next[c] = t[f].next[c];
+        }
+      }
+    }
+  }
+
+  void build() {
+    push_links();
+  }
+
+  int go(int u, int ch) const {
+    assert(built);
+    return t[u].next[letter(ch)];
+  }
+
+  vector<int> first_end(const T& s) const {
+    assert(built);
+    vector<int> best(t.size(), INT_MAX), res(bound, -1);
+    int u = 0;
+    for (int i = 0; i < (int)s.size(); ++i) {
+      u = t[u].next[letter(s[i])];
+      best[u] = min(best[u], i);
+    }
+    for (int i = (int)order.size() - 1; i >= 0; --i) {
+      int v = order[i], f = t[v].fail;
+      best[f] = min(best[f], best[v]);
+    }
+    for (int v = 0; v < (int)t.size(); ++v) {
+      if (t[v].id != -1 && best[v] != INT_MAX) {
+        res[t[v].id] = best[v];
+      }
+    }
+    return res;
+  }
+
+  vector<int64_t> count(const T& s) const {
+    assert(built);
+    vector<int64_t> visits(t.size()), res(bound);
+    int u = 0;
+    for (int i = 0; i < (int)s.size(); ++i) {
+      u = t[u].next[letter(s[i])];
+      ++visits[u];
+    }
+    for (int i = (int)order.size() - 1; i >= 0; --i) {
+      visits[t[order[i]].fail] += visits[order[i]];
+    }
+    for (int v = 0; v < (int)t.size(); ++v) {
+      if (t[v].id != -1) {
+        res[t[v].id] = visits[v];
+      }
+    }
+    return res;
+  }
+
+  vector<vector<int>> match(const T& s) const {
+    assert(built);
+    vector<vector<int>> occ(bound);
+    int u = 0;
+    for (int i = 0; i < (int)s.size(); ++i) {
+      u = t[u].next[letter(s[i])];
+      for (int v = t[u].id != -1 ? u : t[u].dict; v != -1; v = t[v].dict) {
+        occ[t[v].id].push_back(i);
+      }
+    }
+    return occ;
+  }
+
+ private:
+  static int letter(int ch) {
+    int c = ch - MinVal;
+    assert(0 <= c && c < alpha);
+    return c;
   }
 };
