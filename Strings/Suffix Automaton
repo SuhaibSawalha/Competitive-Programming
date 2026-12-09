@@ -1,172 +1,178 @@
-template<int alpha = 26, int MinVal = 'a', typename T = string> 
+template <int alpha = 26, int MinVal = 'a', typename T = string>
 struct SuffixAutomaton {
-  struct node {
-    node *next[alpha] = {};
-    node *link = nullptr;
-    int len = 0, id = 0;
+  struct Node {
+    array<int, alpha> next{};
+    int link = -1;
+    int len = 0;
   };
-  node *root = new node(), *last = root;
-  vector<node*> nodes;
-  vector<int64_t> cnt;
+  vector<Node> t{Node()};
+  vector<int64_t> cnt{0};
+  int last = 0;
 
-  SuffixAutomaton(T &s = T{}) {
-    nodes = {root};
-    cnt = {0};
-    for (int i = 0; i < (int)s.size(); ++i) {
-      insert(s[i] - MinVal);
-    }
+  SuffixAutomaton(const T& s = T()) {
+    insert(s);
+  }
+
+  void clear() {
+    t.assign(1, Node());
+    cnt.assign(1, 0);
+    last = 0;
+  }
+
+  int states() const {
+    return t.size();
   }
 
   void insert(int c) {
-    node *cur = new node();
-    cur->id = nodes.size();
-    nodes.push_back(cur);
+    int cur = t.size();
+    t.emplace_back();
     cnt.push_back(1);
-    cur->len = last->len + 1;
-    node *p = last;
-    while (p && !p->next[c]) {
-      p->next[c] = cur;
-      p = p->link;
+    t[cur].len = t[last].len + 1;
+    int p = last;
+    while (p != -1 && !t[p].next[c]) {
+      t[p].next[c] = cur;
+      p = t[p].link;
     }
-    if (!p) {
-      cur->link = root;
+    if (p == -1) {
+      t[cur].link = 0;
     } else {
-      node *q = p->next[c];
-      if (p->len + 1 == q->len) {
-        cur->link = q;
+      int q = t[p].next[c];
+      if (t[p].len + 1 == t[q].len) {
+        t[cur].link = q;
       } else {
-        node *clone = new node();
-        clone->id = nodes.size();
-        nodes.push_back(clone);
+        int clone = t.size();
+        t.push_back(t[q]);
         cnt.push_back(0);
-        clone->len = p->len + 1;
-        for (int i = 0; i < alpha; ++i) {
-          clone->next[i] = q->next[i];
+        t[clone].len = t[p].len + 1;
+        while (p != -1 && t[p].next[c] == q) {
+          t[p].next[c] = clone;
+          p = t[p].link;
         }
-        clone->link = q->link;
-        while (p && p->next[c] == q) {
-          p->next[c] = clone;
-          p = p->link;
-        }
-        q->link = cur->link = clone;
+        t[q].link = t[cur].link = clone;
       }
     }
     last = cur;
   }
 
-  int getId(T &s) {
-    node *cur = root;
+  void insert(const T& s) {
+    t.reserve(t.size() + 2 * s.size());
+    cnt.reserve(cnt.size() + 2 * s.size());
     for (int i = 0; i < (int)s.size(); ++i) {
-      int c = s[i] - MinVal;
-      cur = cur->next[c];
-      if (!cur) {
+      insert(letter(s[i]));
+    }
+  }
+
+  int getId(const T& s) const {
+    int u = 0;
+    for (int i = 0; i < (int)s.size(); ++i) {
+      u = t[u].next[letter(s[i])];
+      if (!u) {
         return -1;
       }
     }
-    return cur->id;
+    return u;
   }
 
-  bool contains(T &s) {
+  bool contains(const T& s) const {
     return getId(s) != -1;
   }
 
-  int64_t distinctSubstrings() {
+  int64_t distinctSubstrings() const {
     int64_t res = 0;
-    for (int i = 1; i < (int)nodes.size(); ++i) {
-      res += nodes[i]->len - nodes[i]->link->len;
+    for (int i = 1; i < (int)t.size(); ++i) {
+      res += t[i].len - t[t[i].link].len;
     }
     return res;
   }
 
-  vector<int64_t> calcOccs(vector<int64_t> &val) {
-    vector<int64_t> occs((int)nodes.size());
-    auto dfs = [&](auto &&self, node *cur) -> void {
-      if (occs[cur->id]) {
-        return;
-      }
-      int64_t res = val[cur->id];
-      for (int i = 0; i < alpha; ++i) {
-        if (cur->next[i]) {
-          self(self, cur->next[i]);
-          res += occs[cur->next[i]->id];
+  vector<int> byLenDesc() const {
+    int n = t.size(), mx = 0;
+    for (const Node& x : t) {
+      mx = max(mx, x.len);
+    }
+    vector<int> bucket(mx + 2), ord(n);
+    for (const Node& x : t) {
+      ++bucket[x.len];
+    }
+    for (int l = mx - 1; l >= 0; --l) {
+      bucket[l] += bucket[l + 1];
+    }
+    for (int i = n - 1; i >= 0; --i) {
+      ord[--bucket[t[i].len]] = i;
+    }
+    return ord;
+  }
+
+  vector<int64_t> calcOccs(const vector<int64_t>& val) const {
+    vector<int64_t> occs(val);
+    for (int v : byLenDesc()) {
+      for (int c = 0; c < alpha; ++c) {
+        if (t[v].next[c]) {
+          occs[v] += occs[t[v].next[c]];
         }
       }
-      occs[cur->id] = res;
-    };
-    dfs(dfs, root);
+    }
     return occs;
   }
 
-  vector<int64_t> calcDistinctOccs() {
-    vector<int64_t> val((int)nodes.size(), 1);
-    return calcOccs(val);
+  vector<int64_t> calcDistinctOccs() const {
+    return calcOccs(vector<int64_t>(t.size(), 1));
   }
 
-  vector<int64_t> calcOccs() {
+  vector<int64_t> calcOccs() const {
     return calcOccs(cnt);
   }
 
-  T kth(int64_t k, const vector<int64_t> &occ, const vector<int64_t> &cnt) {
+  T kth(int64_t k, const vector<int64_t>& occ, const vector<int64_t>& w) const {
     T res;
-    auto dfs = [&](auto &&self, node *cur) -> void {
-      if (k <= 0) {
-        return;
-      }
-      for (int i = 0; i < alpha; ++i) {
-        if (!cur->next[i]) {
+    int u = 0;
+    while (k > 0) {
+      int v = 0, c = 0;
+      for (; c < alpha; ++c) {
+        v = t[u].next[c];
+        if (!v) {
           continue;
         }
-        if (k <= occ[cur->next[i]->id]) {
-          res.push_back(i + MinVal);
-          k -= cnt[cur->next[i]->id];
-          self(self, cur->next[i]);
-          return;
-        } else {
-          k -= occ[cur->next[i]->id];
+        if (k <= occ[v]) {
+          break;
         }
+        k -= occ[v];
       }
-    };
-    dfs(dfs, root);
+      if (c == alpha) {
+        break;
+      }
+      res.push_back(static_cast<typename T::value_type>(c + MinVal));
+      k -= w[v];
+      u = v;
+    }
     return res;
   }
 
-  T distinctKth(int64_t k) {
-    vector<int64_t> occ = calcDistinctOccs();
-    vector<int64_t> val((int)nodes.size(), 1);
-    return kth(k, occ, val);
+  T distinctKth(int64_t k) const {
+    return kth(k, calcDistinctOccs(), vector<int64_t>(t.size(), 1));
   }
 
-  T kth(int64_t k) {
-    vector<int64_t> occ = calcOccs();
-    return kth(k, occ, cnt);
+  T kth(int64_t k) const {
+    return kth(k, calcOccs(), cnt);
   }
 
   void init_cnt() {
-    int n = nodes.size();
-    vector<int> deg(n);
-    for (int i = 1; i < n; ++i) {
-      deg[nodes[i]->link->id] += 1;
-    }
-    queue<node*> q;
-    for (int i = 0; i < n; ++i) {
-      if (deg[nodes[i]->id] == 0) {
-        q.push(nodes[i]);
-      }
-    }
-    while (q.size()) {
-      node *u = q.front();
-      q.pop();
-      if (u->link) {
-        cnt[u->link->id] += cnt[u->id];
-        if (!--deg[u->link->id]) {
-          q.push(u->link);
-        }
+    for (int v : byLenDesc()) {
+      if (t[v].link != -1) {
+        cnt[t[v].link] += cnt[v];
       }
     }
   }
 
-  int64_t count(T &s) {
+  int64_t count(const T& s) const {
     int id = getId(s);
     return id == -1 ? 0 : cnt[id];
+  }
+
+ private:
+  static int letter(int ch) {
+    int c = ch - MinVal;
+    assert(0 <= c && c < alpha);
+    return c;
   }
 };
