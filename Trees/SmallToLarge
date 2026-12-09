@@ -1,0 +1,81 @@
+struct SmallToLarge {
+
+  vector<vector<int>> adj;
+  vector<vector<array<int, 3>>> queries;
+  vector<int> val, sz, ans;
+  int q = 0;
+
+  SmallToLarge(const vector<vector<int>>& adj, const vector<int>& val):
+    adj(adj), queries(adj.size()), val(val), sz(adj.size()) {}
+
+  void query(int u, int l, int r) {
+    queries[u].push_back({l, r, q++});
+  }
+
+  void precalc(int u, int p) {
+    sz[u] = 1;
+    for (int v : adj[u]) {
+      if (v == p) continue;
+      precalc(v, u);
+      sz[u] += sz[v];
+    }
+  }
+
+  void modify(int u, bool add) {
+    if (add) {
+      // Insert val[u].
+    } else {
+      // Remove val[u].
+    }
+  }
+
+  void modify_subtree(int u, int p, bool add) {
+    modify(u, add);
+    for (int v : adj[u]) {
+      if (v == p) continue;
+      modify_subtree(v, u, add);
+    }
+  }
+
+  void dfs(int u, int p, bool keep) {
+    int big = -1;
+    for (int v : adj[u]) {
+      if (v == p) continue;
+      if (big == -1 || sz[v] > sz[big]) {
+        big = v;
+      }
+    }
+
+    for (int v : adj[u]) {
+      if (v == p || v == big) continue;
+      dfs(v, u, false);
+    }
+
+    if (big != -1) {
+      dfs(big, u, true);
+    }
+
+    for (int v : adj[u]) {
+      if (v == p || v == big) continue;
+      modify_subtree(v, u, true);
+    }
+    modify(u, true);
+
+    for (auto [l, r, i] : queries[u]) {
+      ans[i] = 0; // Answer [l, r] using the active subtree.
+    }
+
+    if (!keep) {
+      modify_subtree(u, p, false);
+    }
+  }
+
+  vector<int> solve() {
+    ans.assign(q, 0);
+    if (!adj.empty()) {
+      precalc(0, -1);
+      dfs(0, -1, false);
+    }
+    return ans;
+  }
+};
