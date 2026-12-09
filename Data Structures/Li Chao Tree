@@ -1,0 +1,84 @@
+struct LiChaoTree {
+
+  using i128 = __int128_t;
+
+  struct line {
+    int64_t m, b;
+
+    i128 get(int64_t x) const {
+      return (i128)m * x + b;
+    }
+  };
+
+  vector<int64_t> xs;
+  vector<optional<line>> seg;
+  vector<pair<int, optional<line>>> history;
+
+  LiChaoTree(vector<int64_t> coords): xs(move(coords)) {
+    sort(xs.begin(), xs.end());
+    xs.erase(unique(xs.begin(), xs.end()), xs.end());
+    seg.resize(4 * xs.size());
+  }
+
+  size_t snapshot() const {
+    return history.size();
+  }
+
+  void rollback(size_t snap) {
+    while (history.size() > snap) {
+      auto [idx, old] = history.back();
+      seg[idx] = old;
+      history.pop_back();
+    }
+  }
+
+  void add(int idx, int l, int r, line cur) {
+    if (!seg[idx]) {
+      history.push_back({idx, nullopt});
+      seg[idx] = cur;
+      return;
+    }
+
+    int mid = l + (r - l) / 2;
+    bool better_left = cur.get(xs[l]) > seg[idx]->get(xs[l]);
+    bool better_mid = cur.get(xs[mid]) > seg[idx]->get(xs[mid]);
+
+    if (better_mid) {
+      history.push_back({idx, seg[idx]});
+      swap(cur, *seg[idx]);
+    }
+    if (l == r) return;
+
+    if (better_left != better_mid) {
+      add(2 * idx, l, mid, cur);
+    } else {
+      add(2 * idx + 1, mid + 1, r, cur);
+    }
+  }
+
+  void add(int64_t m, int64_t b) {
+    if (!xs.empty()) {
+      add(1, 0, (int)xs.size() - 1, {m, b});
+    }
+  }
+
+  optional<i128> query(int idx, int l, int r, int pos) const {
+    if (!seg[idx]) return nullopt;
+
+    i128 ans = seg[idx]->get(xs[pos]);
+    if (l == r) return ans;
+
+    int mid = l + (r - l) / 2;
+    auto child = pos <= mid
+      ? query(2 * idx, l, mid, pos)
+      : query(2 * idx + 1, mid + 1, r, pos);
+
+    return child ? max(ans, *child) : ans;
+  }
+
+  optional<i128> query(int64_t x) const {
+    auto it = lower_bound(xs.begin(), xs.end(), x);
+    if (it == xs.end() || *it != x) return nullopt;
+    return query(1, 0, (int)xs.size() - 1, it - xs.begin());
+  }
+};
