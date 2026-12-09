@@ -1,0 +1,110 @@
+template <typename T>
+struct WaveletTree {
+
+  struct node {
+    int lf = -1, rt = -1;
+    vector<int> pref;
+  };
+
+  vector<T> vals;
+  vector<node> tree;
+  int root = -1;
+
+  WaveletTree(const vector<T>& a): vals(a) {
+    sort(vals.begin(), vals.end());
+    vals.erase(unique(vals.begin(), vals.end()), vals.end());
+
+    if (a.empty()) return;
+
+    vector<int> ranks;
+    ranks.reserve(a.size());
+    for (const T& x : a) {
+      ranks.push_back(lower_bound(vals.begin(), vals.end(), x) - vals.begin());
+    }
+
+    tree.reserve(2 * vals.size() - 1);
+    root = build(ranks, 0, (int)ranks.size(), 0, (int)vals.size() - 1);
+  }
+
+  // a[st..en) contains the ranks in [l, r] that reached this node.
+  int build(vector<int>& a, int st, int en, int l, int r) {
+    int u = tree.size();
+    tree.emplace_back();
+    if (l == r) return u;
+
+    int mid = l + (r - l) / 2;
+    tree[u].pref.resize(en - st + 1);
+    for (int i = st; i < en; ++i) {
+      int j = i - st;
+      tree[u].pref[j + 1] = tree[u].pref[j] + (a[i] <= mid);
+    }
+
+    int split = stable_partition(a.begin() + st, a.begin() + en,
+      [&](int x) { return x <= mid; }) - a.begin();
+
+    if (st < split) {
+      tree[u].lf = build(a, st, split, l, mid);
+    }
+    if (split < en) {
+      tree[u].rt = build(a, split, en, mid + 1, r);
+    }
+    return u;
+  }
+
+  // Counts ranks < x in the half-open range [st, en).
+  int count_less(int u, int st, int en, int l, int r, int x) const {
+    if (st == en || x <= l) return 0;
+    if (r < x) return en - st;
+
+    int mid = l + (r - l) / 2;
+    int a = tree[u].pref[st], b = tree[u].pref[en];
+
+    if (x <= mid) {
+      return count_less(tree[u].lf, a, b, l, mid, x);
+    }
+    return b - a + count_less(tree[u].rt, st - a, en - b, mid + 1, r, x);
+  }
+
+  // Public ranges are inclusive and 0-indexed.
+  int count_less(int st, int en, const T& val) const {
+    if (st > en || root == -1) return 0;
+
+    int x = lower_bound(vals.begin(), vals.end(), val) - vals.begin();
+    return count_less(root, st, en + 1, 0, (int)vals.size() - 1, x);
+  }
+
+  // Counts occurrences of val, like MergeSortTree::query.
+  int query(int st, int en, const T& val) const {
+    if (st > en || root == -1) return 0;
+
+    int lo = lower_bound(vals.begin(), vals.end(), val) - vals.begin();
+    int hi = upper_bound(vals.begin(), vals.end(), val) - vals.begin();
+    if (lo == hi) return 0;
+
+    int r = (int)vals.size() - 1;
+    return count_less(root, st, en + 1, 0, r, hi)
+         - count_less(root, st, en + 1, 0, r, lo);
+  }
+
+  // k is 0-indexed. Requires 0 <= k <= en - st.
+  T kth(int st, int en, int k) const {
+    int u = root, l = 0, r = (int)vals.size() - 1;
+    ++en;
+    while (l < r) {
+      int mid = l + (r - l) / 2;
+      int a = tree[u].pref[st], b = tree[u].pref[en];
+
+      if (k < b - a) {
+        u = tree[u].lf;
+        st = a, en = b;
+        r = mid;
+      } else {
+        k -= b - a;
+        u = tree[u].rt;
+        st -= a, en -= b;
+        l = mid + 1;
+      }
+    }
+    return vals[l];
+  }
+};
