@@ -1,106 +1,143 @@
-template <int alpha = 26, int MinVal = 'a', typename T = string> 
+template <int alpha = 26, int MinVal = 'a', typename T = string>
 struct Trie {
-
-  struct node {
-    node* next[alpha] = {};
-    int last = 0 , cnt = 0;
+  struct Node {
+    array<int, alpha> next{};
+    int cnt = 0;
+    int last = 0;
   };
-  node* root = new node();
+  vector<Node> t{Node()};
 
-  void insert (T &s) {
-    node* cur = root;
-    cur->cnt++;
-    int n = s.size();
-    for (int i = 0; i < n; ++i) {
-      int c = s[i] - MinVal;
-      if (cur -> next[c] == nullptr) {
-        cur -> next[c] = new node();
+  void clear() {
+    t.assign(1, Node());
+  }
+
+  int size() const {
+    return t[0].cnt;
+  }
+
+  bool empty() const {
+    return size() == 0;
+  }
+
+  int unique() const {
+    int k = 0;
+    for (const Node& x : t) {
+      k += x.last > 0;
+    }
+    return k;
+  }
+
+  void insert(const T& s) {
+    int u = 0;
+    ++t[u].cnt;
+    for (int i = 0; i < (int)s.size(); ++i) {
+      int c = letter(s[i]);
+      if (!t[u].next[c]) {
+        int v = t.size();
+        t.emplace_back();
+        t[u].next[c] = v;
       }
-      cur = cur -> next[c];
-      cur -> cnt ++;
+      u = t[u].next[c];
+      ++t[u].cnt;
     }
-    cur -> last ++;
+    ++t[u].last;
   }
 
-  int count (T &s) {
-    node* cur = root;
-    int n = s.size();
-    for (int i = 0; i < s.size(); ++i) {
-      int c = s[i] - MinVal;
-      if (cur -> next[c] == nullptr || cur -> next[c] -> cnt == 0) {
-        return 0;
-      }
-      cur = cur -> next[c];
+  void insert(const vector<T>& strs) {
+    size_t total = t.size();
+    for (const T& s : strs) {
+      total += s.size();
     }
-    return cur -> last;
-  }
-
-  int prefix (T &s) {
-    node* cur = root;
-    int n = s.size();
-    for (int i = 0; i < n; ++i){
-      int c = s[i] - MinVal;
-      if (cur -> next[c] == nullptr || cur -> next[c] -> cnt == 0) {
-        return 0;
-      }
-      cur = cur -> next[c];
+    t.reserve(total);
+    for (const T& s : strs) {
+      insert(s);
     }
-    return cur -> cnt; 
   }
 
-  void erase (T &s) {
-    node* cur = root;
-    cur->cnt--;
-    int n = s.size();
-    for (int i = 0; i < s.size(); ++i) {
-      int c = s[i] - MinVal;
-      cur = cur -> next[c];
-      cur -> cnt--;
+  bool erase(const T& s) {
+    if (count(s) == 0) {
+      return false;
     }
-    cur -> last--;
-  }
-
-  int unique (node *u) {
-    int ans = (u -> last ? 1 : 0);
-    for (int i = 0; i < alpha; ++i) {
-      if (u -> next[i] != nullptr)
-        ans += unique(u -> next[i]);
+    int u = 0;
+    --t[u].cnt;
+    for (int i = 0; i < (int)s.size(); ++i) {
+      u = t[u].next[letter(s[i])];
+      --t[u].cnt;
     }
-    return ans;
+    --t[u].last;
+    return true;
   }
 
-  int unique () {
-    return unique(root);
+  int count(const T& s) const {
+    int u = find(s);
+    return u == -1 ? 0 : t[u].last;
   }
 
-  int size () {
-    return root->cnt;
+  bool contains(const T& s) const {
+    return count(s) > 0;
   }
 
-  vector<T> print (bool mul) {
-    vector <T> ans;
-    function <void(node*, T)> dfs = [&] (node* u, T s) {
-      int k = u -> last;
-      if (!mul && k) {
-        k = 1;
-      }
+  int prefix(const T& s) const {
+    int u = find(s);
+    return u == -1 ? 0 : t[u].cnt;
+  }
+
+  vector<T> print(bool with_copies = true) const {
+    vector<T> out;
+    T cur;
+    auto emit = [&](int u) {
+      int k = with_copies ? t[u].last : min(t[u].last, 1);
       while (k--) {
-        ans.push_back(s);
-      }
-      for (int i = 0; i < alpha; ++i){
-        if (u -> next[i] != nullptr && u -> next[i] -> cnt) {
-          dfs(u -> next[i] , s + char('a'+i));
-        }
+        out.push_back(cur);
       }
     };
-    dfs(root, "");
-    return ans;
+    vector<array<int, 2>> st = {{0, 0}};
+    emit(0);
+    while (!st.empty()) {
+      int u = st.back()[0];
+      int& c = st.back()[1];
+      while (c < alpha && !alive(t[u].next[c])) {
+        ++c;
+      }
+      if (c == alpha) {
+        st.pop_back();
+        if (!st.empty()) {
+          cur.pop_back();
+        }
+        continue;
+      }
+      int v = t[u].next[c];
+      cur.push_back(static_cast<typename T::value_type>(MinVal + c));
+      ++c;
+      st.push_back({v, 0});
+      emit(v);
+    }
+    return out;
   }
 
-  vector<string> print () {
-    return move(print(1));
+  vector<T> print_unique() const {
+    return print(false);
   }
-  vector<string> print_unique () {
-    return move(print(0));
+
+ private:
+  static int letter(int ch) {
+    int c = ch - MinVal;
+    assert(0 <= c && c < alpha);
+    return c;
+  }
+
+  bool alive(int v) const {
+    return v != 0 && t[v].cnt > 0;
+  }
+
+  int find(const T& s) const {
+    int u = 0;
+    for (int i = 0; i < (int)s.size(); ++i) {
+      u = t[u].next[letter(s[i])];
+      if (!u) {
+        return -1;
+      }
+    }
+    return u;
   }
 };
