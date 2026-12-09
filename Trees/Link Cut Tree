@@ -1,0 +1,158 @@
+// 0-indexed. query(u, v) requires u and v to be connected.
+template <typename T>
+class LinkCutTree {
+
+  private:
+
+    struct node {
+      int ch[2] = {-1, -1};
+      int p = -1;
+      bool rev = false;
+      T val, mx;
+    };
+
+    vector<node> tree;
+    vector<int> st;
+
+    bool is_root(int u) const {
+      int p = tree[u].p;
+      return p == -1 || (tree[p].ch[0] != u && tree[p].ch[1] != u);
+    }
+
+    void pull(int u) {
+      tree[u].mx = tree[u].val;
+      for (int v : tree[u].ch) {
+        if (v != -1) {
+          tree[u].mx = max(tree[u].mx, tree[v].mx);
+        }
+      }
+    }
+
+    void reverse(int u) {
+      if (u != -1) {
+        swap(tree[u].ch[0], tree[u].ch[1]);
+        tree[u].rev ^= 1;
+      }
+    }
+
+    void push_down(int u) {
+      if (tree[u].rev) {
+        reverse(tree[u].ch[0]);
+        reverse(tree[u].ch[1]);
+        tree[u].rev = false;
+      }
+    }
+
+    void rotate(int u) {
+      int p = tree[u].p, g = tree[p].p;
+      int dir = tree[p].ch[1] == u;
+      int v = tree[u].ch[dir ^ 1];
+      if (!is_root(p)) {
+        tree[g].ch[tree[g].ch[1] == p] = u;
+      }
+      tree[u].p = g;
+      tree[p].ch[dir] = v;
+      if (v != -1) {
+        tree[v].p = p;
+      }
+      tree[u].ch[dir ^ 1] = p;
+      tree[p].p = u;
+      pull(p);
+      pull(u);
+    }
+
+    void splay(int u) {
+      st.clear();
+      st.push_back(u);
+      for (int v = u; !is_root(v); ) {
+        v = tree[v].p;
+        st.push_back(v);
+      }
+      for (auto it = st.rbegin(); it != st.rend(); ++it) {
+        push_down(*it);
+      }
+      while (!is_root(u)) {
+        int p = tree[u].p, g = tree[p].p;
+        if (!is_root(p)) {
+          bool same_dir = (tree[p].ch[1] == u) == (tree[g].ch[1] == p);
+          rotate(same_dir ? p : u);
+        }
+        rotate(u);
+      }
+    }
+
+    void access(int u) {
+      int last = -1;
+      for (int v = u; v != -1; v = tree[v].p) {
+        splay(v);
+        // The old right child's parent becomes its path parent.
+        tree[v].ch[1] = last;
+        pull(v);
+        last = v;
+      }
+      splay(u);
+          }
+
+    int find_root(int u) {
+      access(u);
+      push_down(u);
+      while (tree[u].ch[0] != -1) {
+        u = tree[u].ch[0];
+        push_down(u);
+      }
+      splay(u);
+      return u;
+    }
+
+  public:
+
+    LinkCutTree(const vector<T>& a): tree(a.size()) {
+      for (int u = 0; u < (int)a.size(); ++u) {
+        tree[u].val = tree[u].mx = a[u];
+      }
+    }
+
+    void make_root(int u) {
+      access(u);
+      reverse(u);
+    }
+
+    bool connected(int u, int v) {
+      int root = find_root(u);
+      return root == find_root(v);
+    }
+
+    // Returns false if adding the edge would create a cycle.
+    bool link(int u, int v) {
+      make_root(u);
+      if (find_root(v) == u) {
+        return false;
+      }
+      tree[u].p = v;
+      return true;
+    }
+
+    // Returns false unless (u, v) is an edge.
+    bool cut(int u, int v) {
+      make_root(u);
+      access(v);
+      if (tree[v].ch[0] != u || tree[u].ch[1] != -1) {
+        return false;
+      }
+      tree[v].ch[0] = tree[u].p = -1;
+      pull(v);
+      return true;
+    }
+
+    void update(int u, T val) {
+      access(u);
+      tree[u].val = val;
+      pull(u);
+    }
+
+    T query(int u, int v) {
+      make_root(u);
+      access(v);
+      return tree[v].mx;
+    }
+};
