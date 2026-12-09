@@ -1,0 +1,96 @@
+template <int alpha = 26, int MinVal = 'a', typename T = string>
+struct DynamicAhoCorasick {
+
+  using AC = AhoCorasick<alpha, MinVal, T>;
+
+  struct Bucket {
+    vector<T> strs;
+    AC ac;
+    vector<int64_t> ends;
+
+    void build() {
+      vector<int> ids = ac.insert(strs);
+      ac.build();
+      vector<int64_t> freq(ac.size);
+      for (int id : ids) {
+        ++freq[id];
+      }
+      ends.resize(ac.states());
+      if (ac.t[0].id != -1) {
+        ends[0] = freq[ac.t[0].id];
+      }
+      for (int u : ac.order) {
+        int id = ac.t[u].id;
+        ends[u] = ends[ac.t[u].fail] + (id == -1 ? 0 : freq[id]);
+      }
+    }
+
+    int64_t count(const T& s) const {
+      int u = 0;
+      int64_t ans = ends[0];
+      for (int ch : s) {
+        u = ac.go(u, ch);
+        ans += ends[u];
+      }
+      return ans;
+    }
+  };
+
+  struct LogarithmicAC {
+    vector<Bucket> buckets;
+
+    void insert(const T& s) {
+      vector<T> strs{s};
+      int i = 0;
+      // Merge full buckets like carries in a binary counter.
+      while (i < (int)buckets.size() && !buckets[i].strs.empty()) {
+        auto& old = buckets[i];
+        old.strs.insert(old.strs.end(), make_move_iterator(strs.begin()),
+          make_move_iterator(strs.end()));
+        strs = move(old.strs);
+        old = Bucket{};
+        ++i;
+      }
+
+      if (i == (int)buckets.size()) {
+        buckets.emplace_back();
+      }
+      buckets[i].strs = move(strs);
+      buckets[i].build();
+    }
+
+    int64_t count(const T& s) const {
+      int64_t ans = 0;
+      for (const auto& bucket : buckets) {
+        if (!bucket.strs.empty()) {
+          ans += bucket.count(s);
+        }
+      }
+      return ans;
+    }
+  };
+
+  LogarithmicAC added, erased;
+  map<T, int> freq;
+
+  void insert(const T& s) {
+    ++freq[s];
+    added.insert(s);
+  }
+
+  bool erase(const T& s) {
+    auto it = freq.find(s);
+    if (it == freq.end()) {
+      return false;
+    }
+    erased.insert(s);
+    if (--it->second == 0) {
+      freq.erase(it);
+    }
+    return true;
+  }
+
+  int64_t count(const T& s) const {
+    return added.count(s) - erased.count(s);
+  }
+};
