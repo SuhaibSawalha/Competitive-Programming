@@ -5,5 +5,4 @@ template<class T> using oset = tree <T, null_type, less<T>, rb_tree_tag, tree_or
 /*
  * find_by_order : kth element 0-based
  * order_of_key : lower_bound
- **** duplicts *****
 */
