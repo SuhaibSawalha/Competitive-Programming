@@ -1,0 +1,60 @@
+// 0-indexed, inclusive rectangles. Merge must be associative and commutative.
+// like: sum, min, max, GCD, and XOR
+template <typename T, typename Merge = plus<T>>
+struct segtree2D {
+
+  int n, m;
+  T identity;
+  Merge merge;
+  vector<vector<T>> seg;
+
+  // O(nm)
+  segtree2D(const vector<vector<T>>& a, T identity = T{}, Merge merge = Merge{}):
+    n(a.size()), m(a.empty() ? 0 : a[0].size()), identity(identity), merge(merge),
+    seg(2 * n, vector<T>(2 * m, identity)) {
+    for (int i = 0; i < n; ++i) {
+      copy(a[i].begin(), a[i].end(), seg[i + n].begin() + m);
+      for (int j = m - 1; j > 0; --j) {
+        seg[i + n][j] = merge(seg[i + n][2 * j], seg[i + n][2 * j + 1]);
+      }
+    }
+    for (int i = n - 1; i > 0; --i) {
+      for (int j = 1; j < 2 * m; ++j) {
+        seg[i][j] = merge(seg[2 * i][j], seg[2 * i + 1][j]);
+      }
+    }
+  }
+
+  void update(int x, int y, T val) {
+    x += n;
+    y += m;
+    seg[x][y] = val;
+    for (int j = y / 2; j > 0; j /= 2) {
+      seg[x][j] = merge(seg[x][2 * j], seg[x][2 * j + 1]);
+    }
+    for (int i = x / 2; i > 0; i /= 2) {
+      for (int j = y; j > 0; j /= 2) {
+        seg[i][j] = merge(seg[2 * i][j], seg[2 * i + 1][j]);
+      }
+    }
+  }
+
+  T query_row(int i, int l, int r) const {
+    T ans = identity;
+    for (l += m, r += m + 1; l < r; l /= 2, r /= 2) {
+      if (l & 1) ans = merge(ans, seg[i][l++]);
+      if (r & 1) ans = merge(ans, seg[i][--r]);
+    }
+    return ans;
+  }
+
+  // O(log n log m)
+  T query(int x, int y, int x2, int y2) const {
+    T ans = identity;
+    for (x += n, x2 += n + 1; x < x2; x /= 2, x2 /= 2) {
+      if (x & 1) ans = merge(ans, query_row(x++, y, y2));
+      if (x2 & 1) ans = merge(ans, query_row(--x2, y, y2));
+    }
+    return ans;
+  }
+};
