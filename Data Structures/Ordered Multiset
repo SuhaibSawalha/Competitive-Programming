@@ -1,9 +1,13 @@
 #include <ext/pb_ds/assoc_container.hpp>
 #include <ext/pb_ds/tree_policy.hpp>
 using namespace __gnu_pbds;
-template<class T> using oset = tree <T, null_type, less_equal<T>, rb_tree_tag, tree_order_statistics_node_update>;
+template<class T> using omset = tree <T, null_type, less_equal<T>, rb_tree_tag, tree_order_statistics_node_update>;
 /*
- * find_by_order : kth element 0-based
- * order_of_key : lower_bound
- **** duplicts *****
+ * find_by_order(k) : kth element 0-based
+ * order_of_key(x) : number of elements < x
+ * lower_bound and upper_bound are reversed
+   - lower_bound(x): first element > x.
+   - upper_bound(x): first element >= x.
+ * find(x) and erase(x) are unreliable
+ * To remove x do erase(upper_bound(x)), but check it exists first
 */
