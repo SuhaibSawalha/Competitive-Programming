@@ -1,18 +1,23 @@
-template<typename T> 
+template<typename T>
 struct Dinic {
 
-  vector<vector<pair<int, T>>> adj;
-  vector<T> cap;
+  vector<vector<pair<int, int>>> adj;
+  vector<T> cap, orig_cap;
   vector<int> visited, dist, st;
-  int vid = 0, cur = 0, snk;
+  int vid = 0, snk;
   T MAX;
 
-  Dinic (int n): adj(n), visited(n), dist(n), 
+  Dinic (int n): adj(n), visited(n), dist(n),
     st(n), MAX(numeric_limits<T>::max()) {}
 
   void add (int u, int v, T c, T rc = 0) {
-    adj[u].push_back({v, cap.size()}); cap.push_back(c);
-    adj[v].push_back({u, cap.size()}); cap.push_back(rc);
+    adj[u].push_back({v, (int)cap.size()});
+    cap.push_back(c);
+    orig_cap.push_back(c);
+
+    adj[v].push_back({u, (int)cap.size()});
+    cap.push_back(rc);
+    orig_cap.push_back(rc);
   }
 
   T dfs (int u, T fl) {
@@ -25,7 +30,7 @@ struct Dinic {
         T f = dfs(v.first, min(fl, cap[v.second]));
         if (f) {
           cap[v.second] -= f;
-          cap[v.second^1] += f;
+          cap[v.second ^ 1] += f;
           return f;
         }
       }
@@ -55,6 +60,7 @@ struct Dinic {
   }
 
   T MaxFlow (int src, int snk) {
+    if (src == snk) return 0;
     this->snk = snk;
     T mf = 0, flow;
     while (bfs(src)) {
@@ -66,46 +72,52 @@ struct Dinic {
     return mf;
   }
 
-  vector<array<int, 2>> participating_edges() {
+  // Call after MaxFlow(src, snk), with src != snk.
+  vector<array<int, 2>> participating_edges () {
     vector<array<int, 2>> edges;
-    for (int u = 0; u < (int)visited.size(); ++u) {
-      for (auto &v : adj[u]) {
-        if (visited[u] == vid && visited[v.first] != vid) {
-          edges.push_back({u, v.first});
+    for (int u = 0; u < (int)adj.size(); ++u) {
+      if (visited[u] != vid) continue;
+      for (auto [v, id] : adj[u]) {
+        if (visited[v] != vid && orig_cap[id] > 0) {
+          edges.push_back({u, v});
         }
       }
     }
     return edges;
   }
 
-  bool restore_path(int u, int en, vector<int>& path) {
+  bool restore_path (int u, int en, vector<int>& path, vector<bool>& seen) {
+    seen[u] = true;
     path.push_back(u);
     if (u == en) {
       return true;
     }
-    for (auto &e : adj[u]) {
-      int v = e.first;
-      int id = e.second;
-      if (id % 2 == 0 && cap[id ^ 1] > 0) {
-        --cap[id ^ 1];
+    for (auto [v, id] : adj[u]) {
+      // Positive net flow in this direction.
+      if (seen[v] || cap[id] >= orig_cap[id]) continue;
+      if (restore_path(v, en, path, seen)) {
         ++cap[id];
-        if (restore_path(v, en, path)) {
-          return true;
-        }
-        --cap[id];
-        ++cap[id ^ 1];
+        --cap[id ^ 1];
+        return true;
       }
     }
     path.pop_back();
     return false;
   }
 
-  vector<vector<int>> get_paths(int src, int snk, int maxFlow) {
+  // Each returned path consumes one unit of integral flow.
+  vector<vector<int>> get_paths (int src, int snk, int maxFlow) {
     vector<vector<int>> paths;
-    while (maxFlow--) {
+    if (src == snk) return paths;
+    vector<bool> seen(adj.size());
+    while (maxFlow > 0) {
+      fill(seen.begin(), seen.end(), false);
       vector<int> path;
-      restore_path(src, snk, path);
-      paths.push_back(path);
+      if (!restore_path(src, snk, path, seen)) {
+        break;
+      }
+      paths.push_back(move(path));
+      --maxFlow;
     }
     return paths;
   }
