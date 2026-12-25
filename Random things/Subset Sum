@@ -1,0 +1,49 @@
+struct SubsetSum {
+
+  vector<int> a, dp;
+
+  SubsetSum(const vector<int>& a): a(a) {
+    int sum_all = accumulate(a.begin(), a.end(), 0);
+    dp.assign(sum_all + 1, -1);
+    dp[0] = 0;
+    if (a.empty()) {
+      return;
+    }
+    dp[a[0]] = 1;
+    vector<int> prv{a[0]}, cur;
+    int sum = a[0];
+    for (int i = 1; i < (int)a.size(); ++i) {
+      cur.clear();
+      for (int p : prv) {
+        for (int x : {p + a[i - 1], sum + a[i] - p}) {
+          while (x >= a[i] && x <= sum + a[i] && dp[x] == -1 &&
+                 dp[x - a[i]] != -1 && dp[x - a[i]] != i + 1) {
+            cur.push_back(x);
+            dp[x] = i + 1;
+            x += a[i - 1];
+          }
+        }
+      }
+      swap(prv, cur);
+      sum += a[i];
+    }
+  }
+
+  bool can(int x) const {
+    return 0 <= x && x < (int)dp.size() && dp[x] != -1;
+  }
+
+  vector<int> build(int x) const {
+    vector<int> ans;
+    if (!can(x)) {
+      return ans;
+    }
+    while (x) {
+      int i = dp[x] - 1;
+      ans.push_back(i);
+      x -= a[i];
+    }
+    reverse(ans.begin(), ans.end());
+    return ans;
+  }
+};
