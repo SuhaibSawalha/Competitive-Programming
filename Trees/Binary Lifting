@@ -64,13 +64,11 @@ struct BinaryLifting {
     return u;
   }
  
-  int getNodePath(int a, int b, int dis) {
-    int l = lca(a, b);
-    int d = distance(a, l, l);
-    if (d >= dis) {
-      return jump(a, dis);
+  int kthOnPath(int u, int v, int k) {
+    int l = lca(u, v);
+    if (k <= depth[u] - depth[l]) {
+      return jump(u, k);
     }
-    d = distance(a, b, l);
-    return jump(b, d - dis);
-  };
+    return jump(v, max(0, distance(u, v, l) - k));
+  }
 };
