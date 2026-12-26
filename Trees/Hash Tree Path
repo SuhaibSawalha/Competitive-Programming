@@ -42,7 +42,7 @@ struct HashTreePath {
   }
 
   HS getHash(int a, int b, int mid) {
-    b = bl.getNodePath(a, b, mid);
+    b = bl.kthOnPath(a, b, mid);
     int l = bl.lca(a, b);
     HS v = pr[S[a]] - (S[l] == 0 ? HS(0, 0) : pr[S[l] - 1]);
     v *= pwInv[n - bl.depth[a]];
